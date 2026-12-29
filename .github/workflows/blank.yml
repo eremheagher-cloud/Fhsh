@@ -28,13 +28,25 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
       - name: Incluir Java 8, 17 e 21
         run: |
+          achar() { find . -type f -iname "$1" ! -path "./ZalithLauncher/*" | head -n 1; }
           for v in 8 17 21; do
             destino="ZalithLauncher/src/main/assets/runtimes/jre-$v"
             mkdir -p "$destino"
-            for f in universal.tar.xz bin-arm64.tar.xz version; do
-              cp "javas_para_releases/jre$v-$f" "$destino/$f"
+            for par in "universal*.tar.xz:universal.tar.xz" "bin-arm64*.tar.xz:bin-arm64.tar.xz" "version*:version"; do
+              origem=$(achar "jre$v-${par%%:*}")
+              if [ -z "$origem" ]; then
+                echo "::error::Falta o arquivo jre$v-${par##*:} no repositório. Arquivos de Java encontrados:"
+                find . -iname "*jre*" -type f
+                exit 1
+              fi
+              cp "$origem" "$destino/${par##*:}"
             done
           done
+      - name: Juntar o Java 25
+        run: |
+          f=ZalithLauncher/src/main/assets/runtimes/jre-25/universal.tar.xz
+          cat "$f".parte* > "$f"
+          rm "$f".parte*
       - name: Compilar
         run: |
           chmod +x gradlew
