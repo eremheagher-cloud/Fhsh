@@ -8,6 +8,22 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
+      - name: Extrair os zips
+        run: |
+          shopt -s nullglob nocaseglob
+          tmp=$(mktemp -d)
+          for z in *.zip; do echo "Extraindo $z"; unzip -oq "$z" -d "$tmp"; done
+          while true; do
+            z=$(find "$tmp" -type f -iname "*.zip" ! -path "*/src/*" | head -n 1)
+            [ -z "$z" ] && break
+            unzip -oq "$z" -d "$tmp"
+            rm "$z"
+          done
+          find "$tmp" -type d -name "ZalithLauncher2*" -prune | while read -r d; do
+            cp -a "$d"/. .
+            rm -rf "$d"
+          done
+          cp -a "$tmp"/. .
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -43,15 +59,7 @@ jobs:
                 find . -iname "*jre*" -type f
                 exit 1
               fi
-              echo "Usando $origem como jre-$v/$nome"
-              if [ "$nome" = "version" ] || xz -t "$origem" 2>/dev/null; then
-                cp "$origem" "$destino/$nome"
-              elif tar -tf "$origem" >/dev/null 2>&1; then
-                xz -c "$origem" > "$destino/$nome"
-              else
-                echo "::error::Arquivo corrompido: $origem"
-                exit 1
-              fi
+              cp "$origem" "$destino/$nome"
             done
           done
       - name: Juntar o Java 25
