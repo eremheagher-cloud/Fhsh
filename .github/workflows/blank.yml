@@ -1,0 +1,45 @@
+name: Gerar APK
+on: workflow_dispatch
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Instalar cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2
+      - name: Preparar NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ ! -f "$ndk/source.properties" ]; then
+            "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Incluir Java 8, 17 e 21
+        run: |
+          for v in 8 17 21; do
+            destino="ZalithLauncher/src/main/assets/runtimes/jre-$v"
+            mkdir -p "$destino"
+            for f in universal.tar.xz bin-arm64.tar.xz version; do
+              cp "javas_para_releases/jre$v-$f" "$destino/$f"
+            done
+          done
+      - name: Compilar
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
