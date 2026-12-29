@@ -28,18 +28,30 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
       - name: Incluir Java 8, 17 e 21
         run: |
-          achar() { find . -type f -iname "$1" ! -path "./ZalithLauncher/*" | head -n 1; }
+          achar() {
+            find . -type f -iname "*jre*" ! -path "./ZalithLauncher/*" |
+              grep -iE "/[^/]*jre[-_ .]?$1[-_ .][^/]*$2[^/]*$" | head -n 1
+          }
           for v in 8 17 21; do
             destino="ZalithLauncher/src/main/assets/runtimes/jre-$v"
             mkdir -p "$destino"
-            for par in "universal*.tar.xz:universal.tar.xz" "bin-arm64*.tar.xz:bin-arm64.tar.xz" "version*:version"; do
-              origem=$(achar "jre$v-${par%%:*}")
+            for par in "universal:universal.tar.xz" "bin[-_ .]?arm64:bin-arm64.tar.xz" "version:version"; do
+              nome="${par##*:}"
+              origem=$(achar "$v" "${par%%:*}")
               if [ -z "$origem" ]; then
-                echo "::error::Falta o arquivo jre$v-${par##*:} no repositório. Arquivos de Java encontrados:"
+                echo "::error::Falta o arquivo jre$v-$nome. Arquivos de Java encontrados:"
                 find . -iname "*jre*" -type f
                 exit 1
               fi
-              cp "$origem" "$destino/${par##*:}"
+              echo "Usando $origem como jre-$v/$nome"
+              if [ "$nome" = "version" ] || xz -t "$origem" 2>/dev/null; then
+                cp "$origem" "$destino/$nome"
+              elif tar -tf "$origem" >/dev/null 2>&1; then
+                xz -c "$origem" > "$destino/$nome"
+              else
+                echo "::error::Arquivo corrompido: $origem"
+                exit 1
+              fi
             done
           done
       - name: Juntar o Java 25
